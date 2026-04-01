@@ -1,0 +1,11 @@
+.env
+*.key
+*.crt
+*.pem
+*.pfx
+*.secret
+*.log
+*.zip
+**/influx.token.enc
+mosquitto/passwd
+__pycache__/

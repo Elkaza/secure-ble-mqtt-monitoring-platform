@@ -1,0 +1,154 @@
+version: '3'
+
+x-podman:
+  in_pod: false
+
+services:
+  ble:
+    build: ble
+    userns_mode: keep-id
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+    environment:
+        - TZ=Europe/Vienna
+    volumes:
+      - /run/dbus:/run/dbus:rw,z
+    secrets:
+      - iotgw2_ca_crt
+      - iotgw2_ble_client_crt
+      - iotgw2_ble_client_key
+  mosquitto:
+    build: mosquitto
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Vienna
+    ports:
+      - "8883:8883"
+    volumes:
+      - mosquitto-data-storage:/mosquitto/data
+      - mosquitto-log-storage:/mosquitto/log
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    secrets:
+      - iotgw2_ca_crt
+      - iotgw2_mosquitto_key
+      - iotgw2_mosquitto_crt
+  client:
+    build: client
+    depends_on:
+      - mosquitto
+    environment:
+      - TZ=Europe/Vienna
+    secrets:
+      - iotgw2_ca_crt
+      - iotgw2_client_crt
+      - iotgw2_client_key
+  influxdb:
+    build: influxdb
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Vienna
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=${INFLUXDB_USERNAME}
+      - DOCKER_INFLUXDB_INIT_PASSWORD_FILE=/run/secrets/iotgw2_influxdb_admin_password
+      - DOCKER_INFLUXDB_INIT_ORG=org0
+      - DOCKER_INFLUXDB_INIT_BUCKET=bucket0
+    ports:
+      - '127.0.0.1:8086:8086'
+    volumes:
+      - influxdb2lib-storage:/var/lib/influxdb2
+      - influxdb2etc-storage:/etc/influxdb2
+      - nodered-influxdb-apikey-storage:/nodered-apikey
+      - grafana-influxdb-apikey-storage:/grafana-apikey
+      - ./influxdb/scripts:/docker-entrypoint-initdb.d
+    secrets:
+      - iotgw2_influxdb_admin_password
+      - iotgw2_nodered_influx_key
+      - iotgw2_grafana_influx_key
+    healthcheck:
+      test: ["CMD", "curl", "http://localhost:8086"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  nodered:
+    build:
+      context: ./nodered/.
+      args:
+        - DOCKERHUB_TAG=latest
+    depends_on:
+      - influxdb
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Vienna
+      - NODE_RED_CREDENTIAL_SECRET=${NODE_RED_CREDENTIAL_SECRET}
+    ports:
+      - "127.0.0.1:1880:1880"
+    volumes:
+      - nodered-storage:/data
+      - nodered-influxdb-apikey-storage:/influxdb-apikey
+    secrets:
+      - iotgw2_nodered_influx_key
+      - iotgw2_ca_crt
+      - iotgw2_nodered_client_crt
+      - iotgw2_nodered_client_key
+  grafana:
+    build: grafana
+    depends_on:
+      - influxdb
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Vienna
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USERNAME}
+      - GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/iotgw2_grafana_admin_password
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - grafana-storage:/var/lib/grafana
+      - ./grafana-provisioning:/etc/grafana/provisioning
+      - ./grafana-dashboards:/etc/grafana/dashboards
+      - grafana-influxdb-apikey-storage:/influxdb-apikey
+    secrets:
+      - iotgw2_grafana_admin_password
+      - iotgw2_grafana_influx_key
+    healthcheck:
+      test: ["CMD", "wget", "-O", "/dev/null", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+volumes:
+  mosquitto-data-storage:
+  mosquitto-log-storage:
+  influxdb2lib-storage:
+  influxdb2etc-storage:
+  nodered-storage:
+  grafana-storage:
+  nodered-influxdb-apikey-storage:
+  grafana-influxdb-apikey-storage:
+secrets:
+  iotgw2_grafana_admin_password:
+    external: true
+  iotgw2_influxdb_admin_password:
+    external: true
+  iotgw2_grafana_influx_key:
+    external: true
+  iotgw2_nodered_influx_key:
+    external: true
+  iotgw2_ca_crt:
+    external: true
+  iotgw2_ble_client_crt:
+    external: true
+  iotgw2_ble_client_key:
+    external: true
+  iotgw2_mosquitto_crt:
+    external: true
+  iotgw2_mosquitto_key:
+    external: true
+  iotgw2_nodered_client_crt:
+    external: true
+  iotgw2_nodered_client_key:
+    external: true
+  iotgw2_client_crt:
+    external: true
+  iotgw2_client_key:
+    external: true
+

@@ -1,0 +1,6 @@
+{
+    "name": "IoT Gateway",
+    "description": "IoT gateway implementation for the MIO-2 ISD course.",
+    "version": "0.0.1",
+    "private": true
+}

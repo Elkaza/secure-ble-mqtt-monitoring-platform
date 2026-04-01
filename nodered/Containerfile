@@ -1,0 +1,16 @@
+ARG DOCKERHUB_TAG=latest
+FROM docker.io/nodered/node-red:${DOCKERHUB_TAG}
+RUN cd /usr/src/node-red && npm install --save node-red-contrib-influxdb
+USER root
+COPY flows_cred.json /data
+COPY flows.json /data
+COPY package.json /data
+COPY settings.js /data
+COPY custom-entrypoint.sh /
+RUN chmod a+x /custom-entrypoint.sh
+RUN chown node-red:node-red /data/flows.json
+RUN chown node-red:node-red /data/flows_cred.json
+RUN chown node-red:node-red /data/package.json
+RUN chown node-red:node-red /data/settings.js
+USER node-red
+ENTRYPOINT /custom-entrypoint.sh

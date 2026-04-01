@@ -1,0 +1,12 @@
+FROM debian:latest
+RUN apt-get update && apt-get install -y bluez python3 python3-pydbus procps python3-paho-mqtt
+
+RUN useradd -m bluezuser && passwd -d bluezuser
+
+COPY entrypoint.sh .
+COPY ble.py .
+RUN chown bluezuser:bluezuser /entrypoint.sh && chmod a+x /entrypoint.sh
+RUN chown bluezuser:bluezuser /ble.py && chmod a+x /ble.py
+
+USER bluezuser
+CMD ./entrypoint.sh

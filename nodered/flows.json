@@ -1,0 +1,246 @@
+[
+    {
+        "id": "f6f2187d.f17ca8",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "746cf1d627ecb070",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "database",
+        "name": "MyDB",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://influxdb:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "4aae43fddf1de28d",
+        "type": "tls-config",
+        "name": "",
+        "cert": "/run/secrets/iotgw2_nodered_client_crt",
+        "key": "/run/secrets/iotgw2_nodered_client_key",
+        "ca": "/run/secrets/iotgw2_ca_crt",
+        "certname": "nodered.crt",
+        "keyname": "nodered.key",
+        "caname": "ca.crt",
+        "servername": "",
+        "verifyservercert": true,
+        "alpnprotocol": ""
+    },
+    {
+        "id": "417234f6b3dcca84",
+        "type": "mqtt-broker",
+        "name": "mosquitto",
+        "broker": "mosquitto",
+        "port": "8883",
+        "tls": "4aae43fddf1de28d",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "38eacc0f995fc2a9",
+        "type": "influxdb out",
+        "z": "f6f2187d.f17ca8",
+        "influxdb": "746cf1d627ecb070",
+        "name": "MyDB",
+        "measurement": "",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "org0",
+        "bucket": "bucket0",
+        "x": 1010,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "bd9571144055e3ae",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "/sensors/1/#",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "417234f6b3dcca84",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 190,
+        "y": 240,
+        "wires": [
+            [
+                "1d2cfc7ef1f57039"
+            ]
+        ]
+    },
+    {
+        "id": "1d2cfc7ef1f57039",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "replace_quotes",
+        "func": "var text = msg.payload\nmsg.payload = text.replaceAll(\"'\", \"\\\"\")\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 240,
+        "wires": [
+            [
+                "96f0f71bbc8b364a"
+            ]
+        ]
+    },
+    {
+        "id": "96f0f71bbc8b364a",
+        "type": "json",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 610,
+        "y": 240,
+        "wires": [
+            [
+                "5b60db49e672e560"
+            ]
+        ]
+    },
+    {
+        "id": "5b60db49e672e560",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "format_influxdb",
+        "func": "if (msg.topic.slice(0, 9) !== '/sensors/') {\n    node.error('Unexpected topic ' + msg.topic + ' encountered.', msg);\n    return;\n}\n\nvar i = 9;\nfor (; i < msg.topic.length && msg.topic.slice(i, i + 1) !== '/'; i++);\nvar sensor_id = msg.topic.slice(9, i);\nif (sensor_id.length < 1) {\n    node.error('Could not detect sensor id: ' + msg.topic, msg);\n    return;\n}\nvar key = msg.topic.slice(i + 1);\nif (key.length < 1) {\n    node.error('Could not detect key: ' + msg.topic, msg);\n    return;\n}\n\nvar time = msg.payload['time'] * 1000\nvar value = msg.payload['value'];\nvar data = { 'time': time, [key]: value }\nvar tags = { 'sensor': sensor_id };\n\nmsg.measurement = 'room_climate'\nmsg.topic = 'room_climate';\nmsg.payload = [data, tags];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "context.set(\"sensors\", {})",
+        "finalize": "context.set(\"sensors\", {})",
+        "libs": [],
+        "x": 800,
+        "y": 240,
+        "wires": [
+            [
+                "38eacc0f995fc2a9",
+                "79bfb14fb6d421bd"
+            ]
+        ]
+    },
+    {
+        "id": "79bfb14fb6d421bd",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 1",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1000,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "53273e423f59bdf7",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 190,
+        "y": 400,
+        "wires": [
+            [
+                "027d55efb36a1595"
+            ]
+        ]
+    },
+    {
+        "id": "027d55efb36a1595",
+        "type": "influxdb in",
+        "z": "f6f2187d.f17ca8",
+        "influxdb": "746cf1d627ecb070",
+        "name": "Debug",
+        "query": "from(bucket: \"bucket0\")\n  |> range(start: -30m, stop: 0m)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"room_climate\")\n  |> filter(fn: (r) => r[\"_field\"] == \"humidity\" or r[\"_field\"] == \"temperature\")\n  |> filter(fn: (r) => r[\"sensor\"] == \"1\")\n  |> aggregateWindow(every: 10s, fn: mean, createEmpty: false)\n  |> yield(name: \"mean\")",
+        "rawOutput": false,
+        "precision": "",
+        "retentionPolicy": "",
+        "org": "org0",
+        "x": 390,
+        "y": 400,
+        "wires": [
+            [
+                "b10a4ba1782d6a1d"
+            ]
+        ]
+    },
+    {
+        "id": "b10a4ba1782d6a1d",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 2",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 560,
+        "y": 400,
+        "wires": []
+    }
+]

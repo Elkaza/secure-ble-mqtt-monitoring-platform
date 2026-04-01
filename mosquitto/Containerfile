@@ -1,0 +1,5 @@
+FROM docker.io/eclipse-mosquitto:latest
+RUN touch /mosquitto/config/passwd
+RUN chmod go-rw /mosquitto/config/passwd
+RUN chown mosquitto:mosquitto /mosquitto/config/passwd
+

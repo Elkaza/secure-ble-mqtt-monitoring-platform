@@ -1,0 +1,6 @@
+FROM debian:latest
+RUN apt-get update && apt-get install -y mosquitto-clients
+COPY entrypoint.sh .
+RUN chmod a+x entrypoint.sh
+CMD ./entrypoint.sh
+
